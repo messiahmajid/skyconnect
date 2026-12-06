@@ -1,4 +1,4 @@
-# SkyConnect — Smart Flight Operations (prototype)
+# SkyConnect: Smart Flight Operations (prototype)
 
 ECE412 final project · Team MidnightHour · Miami hub pilot · **synthetic data only**
 
