@@ -223,7 +223,13 @@ def crew(fid):
     history = query_all(
         "SELECT r.*, c.name FROM rest_checks r JOIN crew_members c ON c.id = r.crew_id WHERE r.flight_id = ?"
         " ORDER BY r.id DESC LIMIT 8", (fid,))
+    # Keep the person just tried (blocked) or just assigned at the top of the list, so the result is visible.
+    tried = request.args.get("tried", type=int)
+    done = request.args.get("done", type=int)
+    pinned = [c for c in cands if c["c"]["id"] in (tried, done)]
+    cands = [c for c in cands if c not in pinned]
     return render_template("ops/crew.html", f=f, slots=slots, chosen=chosen, cands=cands, hours=hours,
+                           pinned=pinned, tried=tried, done=done,
                            window={"l": pct(start), "r": pct(end), "now": pct(datetime.now())},
                            online=online, history=history, status=crewsvc.crew_status(slots))
 
@@ -283,10 +289,10 @@ def assign(fid):
     if blocked:
         flash(f"Assignment blocked. {member['name']}: {blocked[1]} The scheduler alert has been recorded.",
               "error")
-        return redirect(back)
+        return redirect(url_for("ops.crew", fid=fid, slot=f"{pos}-{slot}", tried=member["id"]))
     flash(f"{member['name']} assigned to {f['flight_no']} as {crewsvc.POSITION_NAMES[pos].lower()}. "
           f"Rest check passed and the change was recorded.", "ok")
-    return redirect(url_for("ops.crew", fid=fid))
+    return redirect(url_for("ops.crew", fid=fid, slot=f"{pos}-{slot}", done=member["id"]))
 
 
 @bp.route("/crew/<int:fid>/approve", methods=["POST"])

@@ -2,6 +2,22 @@
 {% from '_macros.html' import icon %}
 {% block title %}Crew for {{ f.flight_no }}{% endblock %}
 {% block main %}
+{% macro cand(c, extra='', checked=false, note=none) %}
+          <label class="tl-row {{ 'is-here' if c.here }} tl-row--{{ c.res.result }} {{ extra }}" for="c-{{ c.c.id }}" title="{{ c.res.detail }}">
+            <input type="radio" class="tl-radio" name="crew_id" id="c-{{ c.c.id }}" value="{{ c.c.id }}" {{ 'disabled' if c.here }} {{ 'checked' if checked }}>
+            <span class="tl-namecol">
+              <span class="tl-name">{{ c.c.name }}</span>
+              <span class="tl-meta">{{ c.c.staff_no }}{% if c.here and not note %} · on this flight{% endif %}</span>{% if note %}<span class="tl-note">{{ note }}</span>{% endif %}
+            </span>
+            <span class="tl-res">{% if c.res.result == 'passed' %}<span class="quiet">{{ icon('check') }}Rest {{ c.res.rest_minutes|words }}</span>{% elif c.res.result == 'incomplete' %}<span class="flag flag--late">Not checked</span>{% elif 'overlaps' in c.res.detail %}<span class="flag flag--bad">Overlaps {{ c.res.detail.split('overlaps ')[1].split(' (')[0] }}</span>{% elif c.res.rest_minutes is not none %}<span class="flag flag--bad">Rest {{ c.res.rest_minutes|words }} of {{ c.res.required_min|words }}</span>{% else %}<span class="flag flag--bad">Unavailable</span>{% endif %}</span>
+            <span class="tl-track">
+              {% for bl in c.blocks %}
+                {% if bl.rest_end - bl.r > 0.05 %}<span class="tl-rest" data-l="{{ bl.r }}" data-r="{{ bl.rest_end }}" aria-hidden="true"></span>{% endif %}
+                {% if bl.r - bl.l > 0.05 %}<span class="tl-block tl-block--{{ bl.kind }}" data-l="{{ bl.l }}" data-r="{{ bl.r }}"><span>{{ bl.label }}</span></span>{% endif %}
+              {% endfor %}
+            </span>
+          </label>
+{% endmacro %}
 {% set ok = cands|selectattr('res.result', 'equalto', 'passed')|list %}
 {% set other = cands|rejectattr('res.result', 'equalto', 'passed')|list %}
 {% set ST = {'ok':('ok','Crew ready'),'gap':('bad','Open position'),'conflict':('bad','Rest conflict'),'draft':('info','Draft roster'),'unconfirmed':('late','Not checked')} %}
@@ -75,40 +91,18 @@
           </div>
           <div class="tl-band" data-l="{{ window.l }}" data-r="{{ window.r }}" aria-hidden="true"></div>
           <div class="tl-now" data-l="{{ window.now }}" aria-hidden="true"></div>
+          {% for c in pinned %}
+          {% if c.c.id == tried %}{{ cand(c, 'is-tried', true, 'Tried just now: blocked') }}
+          {% else %}{{ cand(c, 'is-done', false, 'Assigned just now') }}{% endif %}
+          {% endfor %}
           {% for c in ok %}
-          <label class="tl-row {{ 'is-here' if c.here }} tl-row--{{ c.res.result }}" for="c-{{ c.c.id }}" title="{{ c.res.detail }}">
-            <input type="radio" class="tl-radio" name="crew_id" id="c-{{ c.c.id }}" value="{{ c.c.id }}" {{ 'disabled' if c.here }}>
-            <span class="tl-namecol">
-              <span class="tl-name">{{ c.c.name }}</span>
-              <span class="tl-meta">{{ c.c.staff_no }}{% if c.here %} · on this flight{% endif %}</span>
-            </span>
-            <span class="tl-res">{% if c.res.result == 'passed' %}<span class="quiet">{{ icon('check') }}Rest {{ c.res.rest_minutes|words }}</span>{% elif c.res.result == 'incomplete' %}<span class="flag flag--late">Not checked</span>{% elif 'overlaps' in c.res.detail %}<span class="flag flag--bad">Overlaps {{ c.res.detail.split('overlaps ')[1].split(' (')[0] }}</span>{% elif c.res.rest_minutes is not none %}<span class="flag flag--bad">Rest {{ c.res.rest_minutes|words }} of {{ c.res.required_min|words }}</span>{% else %}<span class="flag flag--bad">Unavailable</span>{% endif %}</span>
-            <span class="tl-track">
-              {% for bl in c.blocks %}
-                {% if bl.rest_end - bl.r > 0.05 %}<span class="tl-rest" data-l="{{ bl.r }}" data-r="{{ bl.rest_end }}" aria-hidden="true"></span>{% endif %}
-                {% if bl.r - bl.l > 0.05 %}<span class="tl-block tl-block--{{ bl.kind }}" data-l="{{ bl.l }}" data-r="{{ bl.r }}"><span>{{ bl.label }}</span></span>{% endif %}
-              {% endfor %}
-            </span>
-          </label>
+{{ cand(c) }}
           {% endfor %}
           {% if other %}
           <details class="tl-more" {% if not ok %}open{% endif %}>
             <summary><span>{{ other|length }} more {{ 'candidate' if other|length == 1 else 'candidates' }} with a rest conflict or unchecked record</span></summary>
           {% for c in other %}
-          <label class="tl-row {{ 'is-here' if c.here }} tl-row--{{ c.res.result }}" for="c-{{ c.c.id }}" title="{{ c.res.detail }}">
-            <input type="radio" class="tl-radio" name="crew_id" id="c-{{ c.c.id }}" value="{{ c.c.id }}" {{ 'disabled' if c.here }}>
-            <span class="tl-namecol">
-              <span class="tl-name">{{ c.c.name }}</span>
-              <span class="tl-meta">{{ c.c.staff_no }}{% if c.here %} · on this flight{% endif %}</span>
-            </span>
-            <span class="tl-res">{% if c.res.result == 'passed' %}<span class="quiet">{{ icon('check') }}Rest {{ c.res.rest_minutes|words }}</span>{% elif c.res.result == 'incomplete' %}<span class="flag flag--late">Not checked</span>{% elif 'overlaps' in c.res.detail %}<span class="flag flag--bad">Overlaps {{ c.res.detail.split('overlaps ')[1].split(' (')[0] }}</span>{% elif c.res.rest_minutes is not none %}<span class="flag flag--bad">Rest {{ c.res.rest_minutes|words }} of {{ c.res.required_min|words }}</span>{% else %}<span class="flag flag--bad">Unavailable</span>{% endif %}</span>
-            <span class="tl-track">
-              {% for bl in c.blocks %}
-                {% if bl.rest_end - bl.r > 0.05 %}<span class="tl-rest" data-l="{{ bl.r }}" data-r="{{ bl.rest_end }}" aria-hidden="true"></span>{% endif %}
-                {% if bl.r - bl.l > 0.05 %}<span class="tl-block tl-block--{{ bl.kind }}" data-l="{{ bl.l }}" data-r="{{ bl.r }}"><span>{{ bl.label }}</span></span>{% endif %}
-              {% endfor %}
-            </span>
-          </label>
+{{ cand(c) }}
           {% endfor %}
           </details>
           {% endif %}

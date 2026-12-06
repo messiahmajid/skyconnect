@@ -690,3 +690,10 @@ dl.facts, dl.changes { margin: 0; }
 .manage .is-off b { color: var(--ink-3); font-weight: 500; }
 .manage svg { width: 16px; height: 16px; color: var(--ink-3); flex: none; }
 @media (max-width: 720px) { .detail-grid { grid-template-columns: 1fr; } .kv > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Crew: keep the person just tried or assigned in view (v2.2) */
+.tl-row.is-tried { background: var(--red-50); box-shadow: inset 3px 0 0 var(--red-line); }
+.tl-row.is-done { background: var(--green-50); box-shadow: inset 3px 0 0 var(--green); }
+.tl-note { grid-column: 1 / -1; display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; }
+.tl-row.is-tried .tl-note { color: var(--red); font-weight: 600; }
+.tl-row.is-done .tl-note { color: var(--green); font-weight: 600; }
