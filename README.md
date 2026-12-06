@@ -4,8 +4,10 @@ ECE412 final project · Team MidnightHour · Miami hub pilot · **synthetic data
 
 SkyConnect is a working prototype of two workflows from our Assignment 2 use cases:
 
-1. **Passenger disruption:** operations records a delay → every passenger on the flight is notified → the passenger sees other flights with seats → they rebook → the database is updated in one transaction → a confirmation shows what changed.
-2. **Crew rest check:** a crew assignment breaks the rest rule → the board flags it → an assignment of another short-rest pilot is blocked and recorded → a valid replacement is saved with a reason.
+1. **Passenger disruption:** Operations records a delay, and every passenger on the flight gets a notice. The passenger picks another flight with seats. The app moves the booking in one database transaction and shows what changed.
+2. **Crew rest check:** The board flags a crew member who does not have enough rest. The app blocks a replacement who also lacks rest and records the attempt. The scheduler then assigns a rested crew member and enters a reason.
+
+**Built with:** Python 3, Flask 3, SQLite, Jinja templates, plain JavaScript and CSS, and pytest.
 
 ![Passenger trip with a delay notice](docs/screenshots/passenger-trip.png)
 
@@ -66,7 +68,7 @@ python run.py --reset
 
 Open **http://127.0.0.1:5000** in a browser. Press `Ctrl+C` in the terminal to stop the app.
 
-`--reset` builds the database with fresh synthetic data (`instance/skyconnect.db`) and then starts the app. Flight times are set relative to the time the data is created, so use `--reset` before each demo. To keep the current data, start with `python run.py`. Operations users can also reset from **Systems → Reset data**.
+`--reset` builds the database with fresh synthetic data (`instance/skyconnect.db`) and then starts the app. Flight times are set relative to the time the data is created, so use `--reset` before each demo. To keep the current data, start with `python run.py`. Operations users can also use **Reset data** on the **Systems** page.
 
 If port 5000 is in use (on macOS, AirPlay Receiver uses it), choose another port:
 
@@ -88,16 +90,12 @@ $env:PORT=5050; python run.py    # Windows PowerShell
 
 On the sign-in page, click an account to fill in the form.
 
-## 5. Demo script (about 6 minutes)
+## 5. Quick demo
 
-1. Sign in as **operations**. The departures board shows problems in colour: a rest conflict on SC 1311, an open crew position on SC 1712, an aircraft on maintenance hold and a flight with no gate. **Needs attention** lists only those flights.
-2. Click **SC 1204** → *Record a delay*: 95 minutes, late inbound aircraft. The drawer shows how many passengers were notified and how fast.
-3. Click **Crew** (SC 1311 opens). Open *more candidates*, select **Alma Reyes**, type a reason, and click *Assign* → **blocked** (only 1h 30m rest, needs 10h). Select **Chris Doyle** → assigned.
-4. **Activity log** shows each change as a plain sentence. Open a row to see the stored action code and record. **System events** shows the delay, conflict and assignment events.
-5. Sign out and sign in as **Ana**. The trip shows the delay → *Choose another flight* → pick **SC 1206** → *Confirm change* → confirmation page.
-6. No other flight: as operations, delay **SC 1402** by 360 minutes (late inbound aircraft). The drawer reports that the crew rest re-check found new conflicts on SC 1402 and SC 1212. Sign in as **Jon** → *Choose another flight*. There is no other flight to Dallas/Fort Worth with seats, so the page offers: keep the flight, fly tomorrow through an agent, a meal voucher and a full refund.
-7. Security: as Ana, open `/ops/` → *Staff only* (403). As Jon, open Ana's booking URL → not found (404).
-8. Failures: as operations, open **Systems** and switch the reservation system off. A delayed passenger then sees that the search could not be completed, and the booking stays the same. Switch the crew feed off → the board shows a saved view and crew approval is blocked.
+1. Sign in as **operations**, open **SC 1204** and record a 95-minute delay.
+2. Sign in as **Ana**, choose another flight and confirm **SC 1206**.
+3. As **operations**, open **Crew** for SC 1311. Try Alma Reyes (blocked: not enough rest), then assign Chris Doyle.
+4. Open **Activity log** to see each change and who made it.
 
 ## 6. Tests
 
@@ -133,7 +131,7 @@ skyconnect/
 ├── tests/
 │   └── test_skyconnect.py    pytest suite (10 tests)
 └── docs/
-    ├── TRACEABILITY.md       requirement → feature → component → test
+    ├── TRACEABILITY.md       links each requirement to its feature, code and test
     └── screenshots/
 ```
 
@@ -142,6 +140,13 @@ skyconnect/
 | ![Departures board](docs/screenshots/ops-departures.png) | ![Crew rest check](docs/screenshots/crew-rest-check.png) |
 | **Choose another flight (passenger)** | **Activity log** |
 | ![Rebooking options](docs/screenshots/rebooking-options.png) | ![Activity log](docs/screenshots/activity-log.png) |
+
+## Known limitations
+
+- The reservation system is simulated inside the app. There is no link to a real airline system.
+- All data is synthetic, and the app runs on your own computer only (http://127.0.0.1).
+- Not implemented: multilingual passenger screens and the separate reporting database from Assignment 3.
+- Partially implemented: accessibility. The screens meet WCAG 2.1 AA contrast and keyboard use, but no screen-reader audit was done.
 
 ## Data and credits
 
