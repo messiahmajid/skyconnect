@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Updates{% endblock %}
+{% block main %}
+<div class="wrap wrap--narrow">
+  <header class="pagehead"><h1>Updates</h1><p>Messages about your trips. We post here as soon as anything changes.</p></header>
+  <section class="panel">
+    {% if notes %}
+    <ol class="feed feed--big">
+      {% for n in notes %}
+      <li class="{{ 'is-unread' if not n.read_at }}"><span class="dot" aria-hidden="true"></span>
+        <div><p class="t">{{ n.title }}</p><p class="b">{{ n.body }}</p></div>
+        <time datetime="{{ n.created_at }}">{{ n.created_at|shortday }}<br>{{ n.created_at|t12 }}</time>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="empty"><p class="h2">No updates</p><p>We'll tell you here the moment anything about your trip changes.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Rebooked on {{ b.flight_no }}{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="done">
+    <header class="done-head">
+      <div class="done-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></div>
+      <h1>You're on <span class="nowrap">{{ b.flight_no }}.</span></h1>
+      <p>Departs {{ b.origin|city }} at {{ b.est_dep|t12 }} and arrives in {{ b.destination|city }} at {{ b.est_arr|t12 }}.</p>
+    </header>
+
+    {% set link = false %}{% include 'passenger/_trip_card.html' %}
+
+    <section class="panel" aria-labelledby="chg-h">
+      <div class="panel-head"><h2 class="h3" id="chg-h">What changed</h2><span class="meta">Confirmed {{ req.completed_at|t12 }} · Request {{ '%04d'|format(req.id) }}</span></div>
+      <dl class="changes">
+        <div><dt>Previous flight</dt><dd><s>{{ req.from_no }}, seat {{ req.old_seat }}</s> Released</dd></div>
+        <div><dt>New flight</dt><dd>{{ b.flight_no }}, seat {{ req.new_seat }}</dd></div>
+        <div><dt>Confirmation code</dt><dd>{{ b.ref }} (unchanged)</dd></div>
+        <div><dt>Notice</dt><dd>Sent to your updates</dd></div>
+      </dl>
+    </section>
+    <div class="done-actions"><a class="btn btn--primary" href="{{ url_for('passenger.trip', ref=b.ref) }}">View my trip</a><a class="btn btn--quiet" href="{{ url_for('passenger.inbox') }}">See updates</a></div>
+  </div>
+</div>
+{% endblock %}

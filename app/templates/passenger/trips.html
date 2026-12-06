@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, status_pill, banner %}
+{% block title %}My trips{% endblock %}
+{% block main %}
+{% set first = bookings[0] if bookings else None %}
+{{ banner(first.destination if first else '', 'Welcome back, ' ~ g.user.display_name.split(' ')[0], ('Your trip to ' ~ (first.destination|city)) if first else 'My trips', first.est_dep|longday if first else None) }}
+<div class="wrap">
+  <div class="trips">
+    <div>
+      <div class="optlist-head"><h2 class="h2">Upcoming trips</h2><span class="meta">{{ bookings|length }} {{ 'trip' if bookings|length == 1 else 'trips' }}</span></div>
+      {% for b in bookings %}
+        {% set link = true %}{% include 'passenger/_trip_card.html' %}
+      {% else %}
+      <div class="panel empty"><p class="h2">No upcoming trips</p><p>Trips booked with SkyConnect appear here.</p></div>
+      {% endfor %}
+    </div>
+    <aside>
+      {% include 'passenger/_feed.html' %}
+      <div class="panel side-help"><p class="h3">Need help?</p><p>Agents at every SkyConnect desk in Miami can see the same booking and change it for you.</p></div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

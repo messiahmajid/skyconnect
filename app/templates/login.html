@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Sign in{% endblock %}
+{% block bodyclass %}page-login{% endblock %}
+{% block footer %}{% endblock %}
+{% block main %}
+<div class="signin">
+  <section class="signin-photo" aria-label="SkyConnect">
+    <span class="brand">{% include '_mark.svg' %}<span>SkyConnect</span></span>
+    <div class="signin-claim">
+      <h2>When your plans change, <b>you hear it from us first.</b></h2>
+      <p>Live delay updates, a seat on the next good flight in a few taps, and an operations team working from the same information you see.</p>
+    </div>
+  </section>
+
+  <section class="signin-form" aria-labelledby="signin-h">
+    <div class="signin-inner rise">
+      <h1 id="signin-h">Sign in</h1>
+      <p class="sub">Passengers and operations staff sign in here.</p>
+
+      {% if errors.form %}
+      <div class="alert alert--bad" role="alert">{{ icon('stop') }}<p class="alert-title">{{ errors.form }}</p></div>
+      {% endif %}
+
+      <form method="post" novalidate data-login>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field {{ 'has-error' if errors.email }}">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="username" value="{{ email }}" maxlength="254"
+                 {% if errors.email %}aria-invalid="true" aria-describedby="email-err"{% endif %} autofocus>
+          {% if errors.email %}<p class="field-err" id="email-err">{{ icon('stop') }}{{ errors.email }}</p>{% endif %}
+        </div>
+        <div class="field {{ 'has-error' if errors.password }}">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128"
+                 {% if errors.password %}aria-invalid="true" aria-describedby="pw-err"{% endif %}>
+          {% if errors.password %}<p class="field-err" id="pw-err">{{ icon('stop') }}{{ errors.password }}</p>{% endif %}
+        </div>
+        <button class="btn btn--primary btn--block" type="submit">Sign in</button>
+      </form>
+
+      <div class="demo">
+        <p class="demo-h">Demo accounts (synthetic data)</p>
+        <ul class="demo-list">
+          <li><button type="button" class="fill" data-email="ana.reyes@example.com" data-pw="Passenger#2026"><span class="em">Ana Reyes</span><span class="who-role">Passenger</span></button></li>
+          <li><button type="button" class="fill" data-email="jon.bell@example.com" data-pw="Passenger#2026"><span class="em">Jon Bell</span><span class="who-role">Passenger</span></button></li>
+          <li><button type="button" class="fill" data-email="ops@skyconnect.test" data-pw="Operations#2026"><span class="em">Operations control</span><span class="who-role">Staff</span></button></li>
+        </ul>
+        <p class="demo-note">Select an account to fill in its email and password.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

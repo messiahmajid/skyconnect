@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Activity log{% endblock %}
+{% block main %}
+{% set CATS = [('all','All'),('flights','Flights'),('crew','Crew'),('bookings','Bookings'),('security','Sign-ins and access'),('system','System')] %}
+<div class="wrap wrap--ops wrap--log">
+  <header class="opshead"><div><h1 class="h1">Activity log</h1><p class="muted">Every change, who made it and when. Newest first.</p></div></header>
+
+  <nav class="tabs" aria-label="Log view">
+    <a href="{{ url_for('ops.log', tab='activity') }}" {% if tab != 'events' %}aria-current="page"{% endif %}>Activity<span>{{ counts.all }}</span></a>
+    <a href="{{ url_for('ops.log', tab='events') }}" {% if tab == 'events' %}aria-current="page"{% endif %}>System events<span>{{ events|length }}</span></a>
+  </nav>
+
+  {% if tab != 'events' %}
+  <div class="panel">
+    <div class="panel-head panel-head--filters">
+      <ul class="filters" aria-label="Filter by type">
+        {% for k, label in CATS if k == 'all' or counts.get(k) %}
+        <li><a href="{{ url_for('ops.log', cat=k) }}" {% if cat == k %}aria-current="true"{% endif %}>{{ label }} <span>{{ counts.get(k, 0) }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <ol class="activity">
+      {% for a in activity %}
+      <li><details class="act {{ 'is-' ~ a.tone if a.tone }}">
+        <summary class="act-row">
+        <time datetime="{{ a.time }}">{{ a.time|hm }}</time>
+        <span class="avatar avatar--{{ a.role }}" aria-hidden="true">{{ a.initials }}</span>
+        <span class="act-main">
+          <span class="act-title">{% if a.tone == 'bad' %}{{ icon('stop') }}{% endif %}{% if a.tone == 'quiet' %}{{ a.who }} signed in{% else %}{{ a.title }}{% endif %}</span>
+          {% if a.tone != 'quiet' %}<span class="act-sub"><span class="act-who">{{ a.who }}</span>{% if a.sub %} · {{ a.sub }}{% endif %}</span>{% endif %}
+        </span>
+        <span class="act-chev">{{ icon('chev') }}</span>
+        </summary>
+            <dl>
+              <div><dt>Action</dt><dd><code>{{ a.code }}</code></dd></div>
+              <div><dt>Record</dt><dd>{{ a.entity }}</dd></div>
+              <div><dt>Time</dt><dd>{{ a.time|replace('T', ' ') }}</dd></div>
+              <div><dt>Role</dt><dd>{{ a.role }}</dd></div>
+              <div class="wide"><dt>Stored text</dt><dd>{{ a.raw }}</dd></div>
+            </dl>
+      </details></li>
+      {% else %}
+      <li class="empty"><p>No activity of this type yet.</p></li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% else %}
+  <div class="panel">
+    <div class="panel-head"><p class="muted small">Messages passed between the passenger app, operations and crew scheduling through the event channel. Each has a unique ID, so a repeated message is ignored.</p></div>
+    <ol class="activity">
+      {% for e in events %}
+      <li><details class="act {{ 'is-' ~ e.tone if e.tone }}">
+        <summary class="act-row">
+        <time datetime="{{ e.received_at }}">{{ e.received_at|hm }}</time>
+        <span class="avatar avatar--system" aria-hidden="true">{{ icon('refresh') }}</span>
+        <span class="act-main">
+          <span class="act-title">{{ e.title }}</span>
+          <span class="act-sub">From {{ e.source|replace('-', ' ') }}{% if e.type == 'flight_delayed' %} · {{ e.data.reason|reason }}{% elif e.type == 'rebooked' %} · new seat {{ e.data.seat }}{% elif e.type == 'rest_conflict' %} · {{ e.data.detail }}{% elif e.type == 'crew_assigned' and e.data.replaced %} · replaced {{ e.data.replaced }}{% endif %}</span>
+        </span>
+        <span class="act-chev">{{ icon('chev') }}</span>
+        </summary>
+            <dl>
+              <div><dt>Event ID</dt><dd><code>{{ e.event_uid }}</code></dd></div>
+              <div><dt>Type</dt><dd><code>{{ e.type }}</code></dd></div>
+              <div><dt>Source</dt><dd>{{ e.source }}</dd></div>
+              <div><dt>Received</dt><dd>{{ e.received_at|replace('T', ' ') }}</dd></div>
+              <div class="wide"><dt>Payload</dt><dd><code>{{ e.payload }}</code></dd></div>
+            </dl>
+      </details></li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

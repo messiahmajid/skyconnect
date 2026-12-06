@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Systems{% endblock %}
+{% block main %}
+<div class="wrap wrap--narrow">
+  <header class="pagehead">
+    <h1>Systems</h1>
+    <p>Turn a connection off to rehearse an outage. The app must say what failed, leave bookings unchanged, and never approve crew on old data.</p>
+  </header>
+  <section class="panel">
+    {% for key, name, desc, on in [
+      ('reservation_online', 'Reservation system', 'Seat inventory and booking changes. When off, passengers are told the search could not be completed, never that flights are full, and no booking changes.', res_online),
+      ('ops_feed_online', 'Crew and aircraft feed', 'Duty records, aircraft status and gates. When off, the board shows a saved view with its time, and rest checks report "not checked".', feed_online)] %}
+    <form method="post" class="sysrow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="{{ key }}">
+      <div>
+        <h2 class="h3">{{ name }} <span class="status status--{{ 'ok' if on else 'bad' }}">{{ 'Connected' if on else 'Offline' }}</span></h2>
+        <p class="muted">{{ desc }}</p>
+        {% if key == 'ops_feed_online' and not on %}<p class="stamp">Saved view from {{ snapshot|hm }}</p>{% endif %}
+      </div>
+      <button class="toggle" type="submit" role="switch" aria-checked="{{ 'true' if on else 'false' }}" aria-label="{{ name }}: {{ 'connected' if on else 'offline' }}. Select to switch.">
+        <span class="toggle-track"><span class="toggle-knob"></span></span>
+      </button>
+    </form>
+    {% endfor %}
+    <form method="post" class="sysrow sysrow--reset">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="reset">
+      <div><h2 class="h3">Reset demo data</h2><p class="muted">Rebuilds the database and re-times every flight from the current hour. Use this before a demonstration.</p></div>
+      <button class="btn btn--quiet btn--small" type="submit">{{ icon('refresh') }}Reset data</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

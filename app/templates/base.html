@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}SkyConnect{% endblock %} | SkyConnect</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='fonts/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% from '_macros.html' import icon %}
+<a class="skip" href="#main">Skip to content</a>
+{% if g.user %}
+{% set ep = request.endpoint or '' %}
+<header class="mast {{ 'mast--ops' if g.user.role != 'passenger' }}">
+  <div class="mast-inner">
+    <a class="brand" href="{{ url_for('auth.index') }}">{% include '_mark.svg' %}<span>SkyConnect</span>{% if g.user.role != 'passenger' %}<span class="brand-sub">Operations</span>{% endif %}</a>
+    <nav class="nav" aria-label="Main">
+      {% if g.user.role == 'passenger' %}
+        <a href="{{ url_for('passenger.trips') }}" {% if ep.startswith('passenger.') and ep != 'passenger.inbox' %}aria-current="page"{% endif %}>My trips</a>
+        <a href="{{ url_for('passenger.inbox') }}" {% if ep == 'passenger.inbox' %}aria-current="page"{% endif %}>Updates{% if unread_count %}<span class="count" aria-label="{{ unread_count }} unread">{{ unread_count }}</span>{% endif %}</a>
+      {% else %}
+        <a href="{{ url_for('ops.board') }}" {% if ep == 'ops.board' %}aria-current="page"{% endif %}>Departures</a>
+        <a href="{{ url_for('ops.crew_index') }}" {% if ep.startswith('ops.crew') %}aria-current="page"{% endif %}>Crew{% if crew_alerts %}<span class="count count--alert" aria-label="{{ crew_alerts }} flights need a crew change">{{ crew_alerts }}</span>{% endif %}</a>
+        <a href="{{ url_for('ops.log') }}" {% if ep == 'ops.log' %}aria-current="page"{% endif %}>Activity log</a>
+        <a href="{{ url_for('ops.systems') }}" {% if ep == 'ops.systems' %}aria-current="page"{% endif %}>Systems</a>
+      {% endif %}
+    </nav>
+    <div class="who">
+      <span class="who-name">{{ g.user.display_name.split(' — ')[0] }}<small>{{ 'SkyConnect member' if g.user.role == 'passenger' else 'Operations control, Miami' }}</small></span>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn" type="submit">Sign out</button></form>
+    </div>
+  </div>
+</header>
+{% endif %}
+{% block flashes %}
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% if msgs %}<div class="flashes" role="status">{% for cat, m in msgs %}{% set k = {'ok':'ok','error':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}
+{% endwith %}
+{% endblock %}
+<main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+{% block footer %}
+<footer class="foot"><div class="foot-inner"><span>SkyConnect Smart Flight Operations</span><span>Miami pilot</span><span>Prototype with synthetic data</span></div></footer>
+{% endblock %}
+</body>
+</html>

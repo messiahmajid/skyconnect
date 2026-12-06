@@ -1,0 +1,46 @@
+{% from "_macros.html" import icon, status_pill %}
+{# One trip, laid out like an airline "My trips" card. Expects b, link (bool). #}
+{% set late = b.flight_status == 'delayed' %}
+{% set mins_late = b.est_dep|diffmin(b.sched_dep) %}
+<article class="panel trip-card rise" aria-labelledby="t-{{ b.ref }}">
+  <header class="trip-top">
+    <div>
+      <h2 class="h3" id="t-{{ b.ref }}">{{ b.origin|city }} to {{ b.destination|city }}</h2>
+      <p class="meta">{{ b.est_dep|longday }} · {{ b.flight_no }}</p>
+    </div>
+    {{ status_pill(b.flight_status, 'Delayed ' ~ (mins_late|words) if late else None) }}
+  </header>
+
+  {% if late %}
+  <div class="trip-alert alert alert--late" role="alert">
+    {{ icon('clock') }}
+    <p class="alert-title">{{ b.flight_no }} is delayed. It now departs at {{ b.est_dep|t12 }}.</p>
+    <div class="alert-body"><p>{{ b.delay_reason|reason }}. Your seat is held on this flight. You can also move to another flight today at no cost.</p></div>
+    <a class="btn btn--primary alert-action" href="{{ url_for('passenger.options', ref=b.ref) }}">Choose another flight</a>
+  </div>
+  {% endif %}
+
+  <div class="leg">
+    <div class="leg-end">
+      <p class="leg-time">{{ b.est_dep|t12 }}{% if late %}<span class="leg-was">{{ b.sched_dep|t12 }}</span>{% endif %}</p>
+      <p class="leg-code"><b>{{ b.origin }}</b> <span>{{ b.origin|place }}</span></p>
+    </div>
+    <div class="leg-line"><span>Nonstop</span><div class="leg-track">{{ icon('plane') }}</div><span>{{ b.est_dep|dur(b.est_arr) }}</span></div>
+    <div class="leg-end leg-end--to">
+      <p class="leg-time">{{ b.est_arr|t12 }}{% if late %}<span class="leg-was">{{ b.sched_arr|t12 }}</span>{% endif %}</p>
+      <p class="leg-code"><b>{{ b.destination }}</b> <span>{{ b.destination|place }}</span></p>
+    </div>
+  </div>
+
+  <dl class="facts">
+    <div><dt>Boarding</dt><dd class="{{ 'is-changed' if late }}">{{ b.est_dep|board12 }}</dd></div>
+    <div><dt>Gate</dt><dd>{{ b.gate or 'Not yet' }}</dd></div>
+    <div><dt>Seat</dt><dd>{{ b.seat }}</dd></div>
+    <div><dt>Cabin</dt><dd>{{ b.cabin|title }}</dd></div>
+    <div><dt>Confirmation</dt><dd>{{ b.ref }}</dd></div>
+  </dl>
+
+  {% if link %}
+  <footer class="trip-foot"><span>{{ b.first_name }} {{ b.last_name }}</span><a href="{{ url_for('passenger.trip', ref=b.ref) }}">View trip details</a></footer>
+  {% endif %}
+</article>

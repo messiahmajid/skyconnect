@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, status_pill %}
+{% block title %}Departures{% endblock %}
+{% block bodyclass %}page-ops{% endblock %}
+{% block flashes %}{% if not request.args.get('f') %}{{ super() }}{% endif %}{% endblock %}
+{% block main %}
+{% set CREW = {'ok':('ok','Ready'),'gap':('bad','Open position'),'conflict':('bad','Rest conflict'),'draft':('info','Draft'),'unconfirmed':('late','Not checked')} %}
+<div class="wrap wrap--ops {{ 'has-drawer' if sel }}">
+  <header class="opshead">
+    <div>
+      <h1 class="h1">Departures</h1>
+      <p class="muted">Miami International (MIA) · {{ now|longday }}</p>
+    </div>
+    <p class="opsclock"><span data-clock>--:--</span><small>Local time</small></p>
+  </header>
+
+  {% if not online %}
+  <div class="alert alert--late opsalert" role="alert">
+    {{ icon('alert') }}
+    <p class="alert-title">Saved view: the live crew and aircraft feed is not responding</p>
+    <div class="alert-body"><p>Showing information saved at {{ snapshot|hm }}. Rest checks cannot complete, so crew approvals are blocked until the feed returns.</p></div>
+  </div>
+  {% endif %}
+
+  <nav class="tabs" aria-label="Flights shown">
+    <a href="{{ url_for('ops.board') }}" {% if view != 'attention' %}aria-current="page"{% endif %}>All flights<span>{{ total }}</span></a>
+    <a href="{{ url_for('ops.board', view='attention') }}" {% if view == 'attention' %}aria-current="page"{% endif %}>Needs attention<span class="{{ 'is-hot' if counts.attention }}">{{ counts.attention }}</span></a>
+    <p class="tabs-note">{{ counts.delayed }} delayed · {{ counts.crew }} crew {{ 'issue' if counts.crew == 1 else 'issues' }} · {{ counts.aircraft }} aircraft not ready · {{ counts.gate }} without gate</p>
+  </nav>
+  <section class="panel" aria-label="Departures from Miami">
+    <table class="grid grid--board">
+      <thead><tr><th scope="col">Time</th><th scope="col">Flight</th><th scope="col">Destination</th><th scope="col">Gate</th><th scope="col">Aircraft</th><th scope="col">Crew</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+      <tbody>
+      {% for r in rows %}{% set f = r.f %}
+      <tr class="{{ 'is-sel' if sel and sel.f.id == f.id }} {{ 'has-issue' if r.issues }}">
+        <td class="num">{{ f.sched_dep|hm }}{% if f.status == 'delayed' %}<span class="sub sub--late">now {{ f.est_dep|hm }}</span>{% endif %}</td>
+        <td><a class="rowlink" href="{{ url_for('ops.board', f=f.id, view=view if view == 'attention' else None) }}"><b>{{ f.flight_no }}</b></a></td>
+        <td>{{ f.destination|city }}<span class="sub">{{ f.destination }}</span></td>
+        <td>{% if f.gate %}{{ f.gate }}{% else %}<span class="flag flag--bad">No gate</span>{% endif %}</td>
+        <td>{{ f.tail }}<span class="sub">{% if f.aircraft_status == 'ready' %}{{ f.aircraft_type }}{% else %}<span class="flag flag--bad">{{ {'maintenance':'Maintenance hold','unknown':'Status unknown'}.get(f.aircraft_status, f.aircraft_status) }}</span>{% endif %}</span></td>
+        <td>{% if r.crew == 'ok' %}<span class="quiet">Ready</span>{% else %}<span class="flag flag--{{ CREW[r.crew][0] }}">{{ CREW[r.crew][1] }}</span>{% endif %}</td>
+        <td>{% if f.status == 'delayed' %}<span class="flag flag--late">Delayed {{ f.est_dep|diffmin(f.sched_dep)|words }}</span>{% elif f.status == 'cancelled' %}<span class="flag flag--bad">Cancelled</span>{% else %}<span class="quiet">On time</span>{% endif %}</td>
+        <td class="chev">{{ icon('chev') }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty-row">Nothing needs attention right now.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+{% if sel %}{% set f = sel.f %}
+<a class="scrim" href="{{ url_for('ops.board', view=view if view == 'attention' else None) }}" aria-label="Close flight details" tabindex="-1"></a>
+<aside class="drawer" aria-labelledby="sheet-h" data-sheet>
+  <div class="drawer-head">
+    <div>
+      <p class="eyebrow">{{ f.origin }} to {{ f.destination }} · {{ f.destination|city }}</p>
+      <h2 id="sheet-h" class="drawer-title">{{ f.flight_no }}</h2>
+    </div>
+    <a class="sheet-close iconbtn" href="{{ url_for('ops.board', view=view if view == 'attention' else None) }}" aria-label="Close flight details">{{ icon('x') }}</a>
+  </div>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="drawer-flash" role="status">{% for cat, m in msgs if cat != 'error' %}{% set k = {'ok':'ok','error':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}{% endwith %}
+  <dl class="drawer-facts">
+    <div><dt>Scheduled</dt><dd>{{ f.sched_dep|hm }}</dd></div>
+    <div><dt>Estimated</dt><dd class="{{ 'is-late' if f.status == 'delayed' }}">{{ f.est_dep|hm }}</dd></div>
+    <div><dt>Passengers</dt><dd>{{ f.pax }}</dd></div>
+  </dl>
+
+  <section class="drawer-sec">
+    <h3 class="h3">Aircraft</h3>
+    <p class="drawer-line"><b>{{ f.tail }}</b> <span class="muted">{{ f.aircraft_type }}</span></p>
+    {% if f.aircraft_status == 'ready' %}<p class="okline">{{ icon('check-circle') }}Ready for departure</p>
+    {% elif f.aircraft_status == 'maintenance' %}<p class="badline">{{ icon('stop') }}Maintenance hold. {{ f.status_note }}</p>
+    {% else %}<p class="badline">{{ icon('stop') }}Status unavailable. {{ f.status_note }} Not treated as ready.</p>{% endif %}
+    <p class="stamp">Updated {{ f.status_updated_at|hm }} ({{ f.status_updated_at|ago }}){% if not online %} · saved view{% endif %}</p>
+  </section>
+
+  <section class="drawer-sec">
+    <div class="drawer-sec-head"><h3 class="h3">Crew</h3><a href="{{ url_for('ops.crew', fid=f.id) }}">Open crew scheduling</a></div>
+    <ul class="crewlist">
+      {% for s in sel.slots %}
+      <li>
+        <span class="pos">{{ s.position }}{{ s.slot if s.position == 'FA' }}</span>
+        {% if s.assignment %}
+          <span>{{ s.assignment.name }}{% if s.assignment.status == 'proposed' %} <span class="muted">(draft)</span>{% endif %}</span>
+          {% set rr = {'passed':('ok','Rest OK'),'failed':('bad','Rest conflict'),'incomplete':('late','Not checked')}[s.rest.result] %}
+          {% if rr[0] == 'ok' %}<span class="quiet">{{ icon('check') }}{{ rr[1] }}</span>{% else %}<span class="flag flag--{{ rr[0] }}">{{ rr[1] }}</span>{% endif %}
+        {% else %}<span class="warn">Open position</span><span class="flag flag--bad">Gap</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="drawer-sec">
+    <h3 class="h3">Gate</h3>
+    {% if f.gate %}<p class="drawer-line"><b>{{ f.gate }}</b> <span class="muted">updated {{ f.gate_updated_at|hm }}</span></p>
+    {% else %}<p class="badline">{{ icon('stop') }}Waiting for gate assignment</p>{% endif %}
+  </section>
+
+  <section class="drawer-sec drawer-sec--form" id="delay">
+    <h3 class="h3">Record a delay</h3>
+    <p class="muted small">Every passenger on this flight is told at once, in the app.</p>
+    {% with errs = get_flashed_messages(category_filter=['error']) %}{% if errs %}<div class="alert alert--sm alert--bad formerr" role="alert">{{ icon('stop') }}<div><p class="alert-title">Delay not recorded</p><ul>{% for m in errs %}<li>{{ m }}</li>{% endfor %}</ul></div></div>{% endif %}{% endwith %}
+    <form method="post" action="{{ url_for('ops.record_delay', fid=f.id) }}" class="delay-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row2">
+        <div class="field">
+          <label for="minutes">Delay in minutes</label>
+          <input id="minutes" name="minutes" inputmode="numeric" pattern="[0-9]*" placeholder="5 to 720" required>
+        </div>
+        <div class="field">
+          <label for="reason">Reason</label>
+          <select id="reason" name="reason" required>
+            <option value="">Choose a reason</option>
+            {% for k, v in REASONS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="btn btn--primary btn--block" type="submit">Record delay and notify {{ f.pax }} passengers</button>
+    </form>
+  </section>
+</aside>
+{% endif %}
+{% endblock %}

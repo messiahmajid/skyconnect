@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, status_pill, banner %}
+{% block title %}Trip {{ b.ref }}{% endblock %}
+{% block main %}
+{{ banner(b.destination, 'Confirmation ' ~ b.ref, (b.origin|city) ~ ' to ' ~ (b.destination|city), b.est_dep|longday) }}
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('passenger.trips') }}">My trips</a>{{ icon('chev') }}<span>{{ b.ref }}</span></nav>
+  <div class="trips">
+    <div>
+      {% set link = false %}{% include 'passenger/_trip_card.html' %}
+      {% if history %}
+      <section class="panel" aria-labelledby="hist-h">
+        <div class="panel-head"><h2 class="h3" id="hist-h">Changes to this booking</h2></div>
+        <ol class="history">
+          {% for r in history %}
+          <li><time>{{ r.created_at|shortday }}, {{ r.created_at|t12 }}</time>
+            <div><p class="t">{{ r.from_no }} to {{ r.to_no }}</p><p class="b">{% if r.status == 'confirmed' %}Seat {{ r.old_seat }} released. Seat {{ r.new_seat }} confirmed.{% else %}{{ r.reason }} Your booking did not change.{% endif %}</p></div>
+            {{ status_pill('scheduled', 'Confirmed') if r.status == 'confirmed' else status_pill('cancelled', 'Not completed') }}
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+    </div>
+    <aside>{% include 'passenger/_feed.html' %}</aside>
+  </div>
+</div>
+{% endblock %}

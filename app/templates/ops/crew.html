@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Crew for {{ f.flight_no }}{% endblock %}
+{% block main %}
+{% set ok = cands|selectattr('res.result', 'equalto', 'passed')|list %}
+{% set other = cands|rejectattr('res.result', 'equalto', 'passed')|list %}
+{% set ST = {'ok':('ok','Crew ready'),'gap':('bad','Open position'),'conflict':('bad','Rest conflict'),'draft':('info','Draft roster'),'unconfirmed':('late','Not checked')} %}
+{% set RR = {'passed':('ok','Rest OK'),'failed':('bad','Rest conflict'),'incomplete':('late','Not checked')} %}
+<div class="wrap wrap--ops">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('ops.board') }}">Departures</a>{{ icon('chev') }}<a href="{{ url_for('ops.board', f=f.id) }}">{{ f.flight_no }}</a>{{ icon('chev') }}<span>Crew</span></nav>
+
+  <header class="opshead">
+    <div>
+      <h1 class="h1">Crew for {{ f.flight_no }}</h1>
+      <p class="muted">{{ f.origin|city }} to {{ f.destination|city }} · departs {{ f.est_dep|hm }}{% if f.status == 'delayed' %} (scheduled {{ f.sched_dep|hm }}){% endif %} · arrives {{ f.est_arr|hm }} · {{ f.tail }} {{ f.aircraft_type }}</p>
+    </div>
+    <span class="status status--{{ ST[status][0] }} status--lg">{{ ST[status][1] }}</span>
+  </header>
+
+  {% if not online %}
+  <div class="alert alert--late opsalert" role="alert">{{ icon('alert') }}<p class="alert-title">Saved view: duty and rest records are unavailable</p><div class="alert-body"><p>Rest checks report "not checked", and approval is blocked until the feed returns.</p></div></div>
+  {% endif %}
+
+  <div class="crew-layout">
+    <section class="panel" aria-labelledby="pos-h">
+      <div class="panel-head"><h2 class="h3" id="pos-h">Positions</h2><span class="meta">{{ slots|length }} required</span></div>
+      <ol class="poslist">
+        {% for s in slots %}{% set key = s.position ~ '-' ~ s.slot %}{% set here = chosen.position == s.position and chosen.slot == s.slot %}
+        <li>
+          <a class="posrow {{ 'is-chosen' if here }}" href="{{ url_for('ops.crew', fid=f.id, slot=key) }}" {% if here %}aria-current="true"{% endif %}>
+            <span class="pos">{{ s.position }}{{ s.slot if s.position == 'FA' }}</span>
+            <span class="posrow-body">
+              <span class="posrow-role">{{ s.label }}</span>
+              {% if s.assignment %}
+                <span class="posrow-name">{{ s.assignment.name }}{% if s.assignment.status == 'proposed' %} <span class="muted">(draft)</span>{% endif %}</span>
+                {% if s.rest.result != 'passed' %}<span class="posrow-note is-bad">{{ s.rest.detail }}</span>{% endif %}
+              {% else %}
+                <span class="posrow-name warn">Open position</span>
+                <span class="posrow-note is-bad">No one assigned. Choose a candidate.</span>
+              {% endif %}
+            </span>
+            {% if s.assignment and s.rest.result == 'passed' %}<span class="quiet nowrap">{{ icon('check') }}Rest {{ s.rest.rest_minutes|words }}</span>{% elif s.assignment %}<span class="flag flag--{{ RR[s.rest.result][0] }}">{{ RR[s.rest.result][1] }}</span>{% else %}<span class="flag flag--bad">Gap</span>{% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+      <form method="post" action="{{ url_for('ops.approve', fid=f.id) }}" class="approve">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn--secondary btn--block" type="submit">Run checks and approve crew</button>
+        <p class="fineprint">Approval reads the current duty records again. A gap, a rest conflict or an unchecked result blocks it.</p>
+      </form>
+      {% if history %}
+      <div class="panel-head panel-head--sub"><h2 class="h3">Recent rest checks</h2></div>
+      <ol class="checks">
+        {% for h in history %}<li><time>{{ h.checked_at|hm }}</time><span>{{ h.name }}</span><span class="status status--{{ RR[h.result][0] }}">{{ RR[h.result][1] }}</span></li>{% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="cand-h">
+      <div class="panel-head">
+        <div><h2 class="h3" id="cand-h">Candidates for {{ chosen.label|lower }}{{ ' ' ~ chosen.slot if chosen.position == 'FA' }}</h2><p class="meta">{{ ok|length }} available now</p></div>
+        <p class="legend"><span><i class="lg lg--duty"></i>Other duty</span><span><i class="lg lg--rest"></i>Required rest</span><span><i class="lg lg--this"></i>{{ f.flight_no }} duty</span><span><i class="lg lg--now"></i>Now</span></p>
+      </div>
+
+      <form method="post" action="{{ url_for('ops.assign', fid=f.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="position" value="{{ chosen.position }}">
+        <input type="hidden" name="slot" value="{{ chosen.slot }}">
+
+        <div class="tl" data-timeline>
+          <div class="tl-axis" aria-hidden="true">
+            <span class="tl-axis-name"></span>
+            <div class="tl-track">{% for h in hours %}<span class="tl-tick" data-l="{{ h.p }}">{% if h.day %}<b>{{ h.day|title }}</b>{% else %}{{ h.label }}{% endif %}</span>{% endfor %}</div>
+          </div>
+          <div class="tl-band" data-l="{{ window.l }}" data-r="{{ window.r }}" aria-hidden="true"></div>
+          <div class="tl-now" data-l="{{ window.now }}" aria-hidden="true"></div>
+          {% for c in ok %}
+          <label class="tl-row {{ 'is-here' if c.here }} tl-row--{{ c.res.result }}" for="c-{{ c.c.id }}" title="{{ c.res.detail }}">
+            <input type="radio" class="tl-radio" name="crew_id" id="c-{{ c.c.id }}" value="{{ c.c.id }}" {{ 'disabled' if c.here }}>
+            <span class="tl-namecol">
+              <span class="tl-name">{{ c.c.name }}</span>
+              <span class="tl-meta">{{ c.c.staff_no }}{% if c.here %} · on this flight{% endif %}</span>
+            </span>
+            <span class="tl-res">{% if c.res.result == 'passed' %}<span class="quiet">{{ icon('check') }}Rest {{ c.res.rest_minutes|words }}</span>{% elif c.res.result == 'incomplete' %}<span class="flag flag--late">Not checked</span>{% elif 'overlaps' in c.res.detail %}<span class="flag flag--bad">Overlaps {{ c.res.detail.split('overlaps ')[1].split(' (')[0] }}</span>{% elif c.res.rest_minutes is not none %}<span class="flag flag--bad">Rest {{ c.res.rest_minutes|words }} of {{ c.res.required_min|words }}</span>{% else %}<span class="flag flag--bad">Unavailable</span>{% endif %}</span>
+            <span class="tl-track">
+              {% for bl in c.blocks %}
+                {% if bl.rest_end - bl.r > 0.05 %}<span class="tl-rest" data-l="{{ bl.r }}" data-r="{{ bl.rest_end }}" aria-hidden="true"></span>{% endif %}
+                {% if bl.r - bl.l > 0.05 %}<span class="tl-block tl-block--{{ bl.kind }}" data-l="{{ bl.l }}" data-r="{{ bl.r }}"><span>{{ bl.label }}</span></span>{% endif %}
+              {% endfor %}
+            </span>
+          </label>
+          {% endfor %}
+          {% if other %}
+          <details class="tl-more" {% if not ok %}open{% endif %}>
+            <summary><span>{{ other|length }} more {{ 'candidate' if other|length == 1 else 'candidates' }} with a rest conflict or unchecked record</span></summary>
+          {% for c in other %}
+          <label class="tl-row {{ 'is-here' if c.here }} tl-row--{{ c.res.result }}" for="c-{{ c.c.id }}" title="{{ c.res.detail }}">
+            <input type="radio" class="tl-radio" name="crew_id" id="c-{{ c.c.id }}" value="{{ c.c.id }}" {{ 'disabled' if c.here }}>
+            <span class="tl-namecol">
+              <span class="tl-name">{{ c.c.name }}</span>
+              <span class="tl-meta">{{ c.c.staff_no }}{% if c.here %} · on this flight{% endif %}</span>
+            </span>
+            <span class="tl-res">{% if c.res.result == 'passed' %}<span class="quiet">{{ icon('check') }}Rest {{ c.res.rest_minutes|words }}</span>{% elif c.res.result == 'incomplete' %}<span class="flag flag--late">Not checked</span>{% elif 'overlaps' in c.res.detail %}<span class="flag flag--bad">Overlaps {{ c.res.detail.split('overlaps ')[1].split(' (')[0] }}</span>{% elif c.res.rest_minutes is not none %}<span class="flag flag--bad">Rest {{ c.res.rest_minutes|words }} of {{ c.res.required_min|words }}</span>{% else %}<span class="flag flag--bad">Unavailable</span>{% endif %}</span>
+            <span class="tl-track">
+              {% for bl in c.blocks %}
+                {% if bl.rest_end - bl.r > 0.05 %}<span class="tl-rest" data-l="{{ bl.r }}" data-r="{{ bl.rest_end }}" aria-hidden="true"></span>{% endif %}
+                {% if bl.r - bl.l > 0.05 %}<span class="tl-block tl-block--{{ bl.kind }}" data-l="{{ bl.l }}" data-r="{{ bl.r }}"><span>{{ bl.label }}</span></span>{% endif %}
+              {% endfor %}
+            </span>
+          </label>
+          {% endfor %}
+          </details>
+          {% endif %}
+        </div>
+
+        <div class="assignbar">
+          <div class="field">
+            <label for="reason">Reason for change</label>
+            <input id="reason" name="reason" maxlength="200" placeholder="For example: replace first officer after late inbound" required>
+            <span class="hint">Kept in the audit log with your name.</span>
+          </div>
+          <button class="btn btn--primary" type="submit">Assign and run rest check</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

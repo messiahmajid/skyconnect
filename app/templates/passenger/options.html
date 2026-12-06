@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, status_pill %}
+{% block title %}Choose another flight to {{ b.destination|city }}{% endblock %}
+{% block main %}
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('passenger.trips') }}">My trips</a>{{ icon('chev') }}<a href="{{ url_for('passenger.trip', ref=b.ref) }}">{{ b.ref }}</a>{{ icon('chev') }}<span>Change flight</span></nav>
+  <header class="pagehead">
+    <h1>Choose another flight to {{ b.destination|city }}</h1>
+    <p>{{ b.flight_no }} now departs at {{ b.est_dep|t12 }}, {{ b.est_dep|diffmin(b.sched_dep)|words }} late. These flights have seats today. There is no charge to change.</p>
+  </header>
+
+  {% if unavailable %}
+  <div class="alert alert--bad" role="alert">
+    {{ icon('stop') }}
+    <p class="alert-title">We couldn't load other flights right now</p>
+    <div class="alert-body">
+      <p>Our reservation system did not respond, so we can't show which flights have seats. This does not mean flights are full. <b>Your booking has not changed.</b></p>
+      <p>Try again in a minute, or speak to an agent at any SkyConnect desk.</p>
+    </div>
+    <div class="alert-action"><a class="btn btn--primary btn--small" href="{{ url_for('passenger.options', ref=b.ref) }}">{{ icon('refresh') }}Try again</a></div>
+  </div>
+  <p class="fineprint"><a href="{{ url_for('passenger.trip', ref=b.ref) }}">Back to my trip</a></p>
+  {% elif not opts %}
+  <div class="alert alert--info" role="status">
+    {{ icon('info') }}
+    <p class="alert-title">No other flights with seats today</p>
+    <div class="alert-body"><p>Your booking stays as it is. Check again later, or ask an agent at any SkyConnect desk.</p></div>
+  </div>
+  {% else %}
+  <form method="post" action="{{ url_for('passenger.rebook', ref=b.ref) }}" data-rebook>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="idem_key" value="{{ idem_key }}">
+    <div class="choose">
+      <fieldset class="optlist">
+        <legend class="sr-only">Choose a replacement flight</legend>
+        <div class="optlist-head"><h2 class="h2">{{ b.origin|city }} to {{ b.destination|city }}</h2><span class="meta">{{ opts|length }} flights · sorted by departure</span></div>
+        {% for o in opts %}
+        {% set full = o.seats_available == 0 %}
+        {% set delta = o.est_arr|diffmin(b.est_arr) %}
+        <label class="opt rise {{ 'is-full' if full }}" {% if not full %}for="opt-{{ o.id }}"{% endif %}>
+          <input type="radio" name="flight_id" id="opt-{{ o.id }}" value="{{ o.id }}" {{ 'disabled' if full }}
+                 data-summary="{{ o.flight_no }}, departs {{ o.est_dep|t12 }}, arrives {{ o.est_arr|t12 }}">
+          <div class="opt-main">
+            <p class="opt-time">{{ o.est_dep|t12 }}<small>{{ b.origin }}{% if o.est_dep[:10] != b.est_dep[:10] %} · {{ o.est_dep|shortday }}{% endif %}</small></p>
+            <div class="opt-mid"><span>{{ o.est_dep|dur(o.est_arr) }}</span><div class="leg-track"></div><span>Nonstop</span></div>
+            <p class="opt-time">{{ o.est_arr|t12 }}<small>{{ b.destination }}</small></p>
+          </div>
+          <div class="opt-side">
+            {% if full %}<p class="delta">Full</p><p class="seats">No seats left</p>
+            {% else %}
+            <p class="delta {{ 'is-better' if delta < 0 }}">{% if delta < 0 %}{{ delta|words }} earlier{% elif delta == 0 %}Same arrival{% else %}{{ delta|words }} later{% endif %}</p>
+            <p class="seats {{ 'is-low' if o.seats_available <= 5 }}">{% if o.seats_available <= 5 %}{{ o.seats_available }} {{ 'seat' if o.seats_available == 1 else 'seats' }} left{% else %}Seats available{% endif %}</p>
+            {% endif %}
+          </div>
+          <p class="opt-meta"><span>{{ o.flight_no }}</span><span>{{ o.aircraft_type }}</span>{% if o.gate %}<span>Gate {{ o.gate }}</span>{% endif %}</p>
+        </label>
+        {% endfor %}
+      </fieldset>
+
+      <aside class="panel current">
+        <p class="eyebrow">Your current flight</p>
+        <div class="current-row"><span>Flight</span><b>{{ b.flight_no }}</b></div>
+        <div class="current-row"><span>Departs</span><b class="is-changed">{{ b.est_dep|t12 }}</b></div>
+        <div class="current-row"><span>Arrives</span><b>{{ b.est_arr|t12 }}</b></div>
+        <div class="current-row"><span>Seat</span><b>{{ b.seat }}</b></div>
+        <ul class="assure">
+          <li>{{ icon('check') }}<span>Your seat on {{ b.flight_no }} stays yours until you confirm.</span></li>
+          <li>{{ icon('check') }}<span>No change fee and no fare difference.</span></li>
+          <li>{{ icon('check') }}<span>Your confirmation code {{ b.ref }} stays the same.</span></li>
+        </ul>
+      </aside>
+    </div>
+
+    <div class="confirmbar" data-confirmbar>
+      <div class="confirmbar-inner">
+        <p>Move to <b data-confirm-summary>the flight you select</b></p>
+        <button class="btn btn--primary" type="submit">Confirm change</button>
+      </div>
+    </div>
+  </form>
+  <p class="fineprint">We check the seat again when you confirm. If the last seat goes first, nothing changes and you can choose again.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<section class="panel feed-panel" aria-labelledby="feed-h">
+  <div class="panel-head"><h2 class="h3" id="feed-h">Latest updates</h2><a class="meta" href="{{ url_for('passenger.inbox') }}">See all</a></div>
+  {% if notes %}
+  <ol class="feed">
+    {% for n in notes %}
+    <li class="{{ 'is-unread' if not n.read_at }}"><span class="dot" aria-hidden="true"></span>
+      <div><p class="t">{{ n.title }}</p><p class="b">{{ n.body }}</p><time datetime="{{ n.created_at }}">{{ n.created_at|shortday }}, {{ n.created_at|t12 }}</time></div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="side-help">No updates yet. We'll post here the moment anything about your trip changes.</p>
+  {% endif %}
+</section>
