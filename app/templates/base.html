@@ -37,7 +37,7 @@
 {% endif %}
 {% block flashes %}
 {% with msgs = get_flashed_messages(with_categories=true) %}
-  {% if msgs %}<div class="flashes" role="status">{% for cat, m in msgs %}{% set k = {'ok':'ok','error':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}
+  {% if msgs %}<div class="flashes" role="status">{% for cat, m in msgs %}{% set k = {'ok':'ok','error':'bad','warn':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}
 {% endwith %}
 {% endblock %}
 <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>

@@ -77,6 +77,17 @@ def board():
                            snapshot=get_setting("feed_snapshot_at"), now=now_ts())
 
 
+def _crew_failures(conn, online):
+    """Failed rest checks on every future flight: {flight_id: (flight_no, {crew names})}."""
+    out = {}
+    for fl in conn.execute("SELECT id, flight_no FROM flights WHERE est_dep > ? AND status != 'cancelled'",
+                           (now_ts(),)).fetchall():
+        names = {s["assignment"]["name"] for s in crewsvc.flight_crew(conn, fl["id"], online)
+                 if s["rest"] and s["rest"].result == "failed"}
+        out[fl["id"]] = (fl["flight_no"], names)
+    return out
+
+
 @bp.route("/flights/<int:fid>/delay", methods=["POST"])
 @role_required("ops")
 def record_delay(fid):
@@ -101,7 +112,9 @@ def record_delay(fid):
     est_dep = datetime.strptime(f["sched_dep"], TFMT) + timedelta(minutes=minutes)
     est_arr = datetime.strptime(f["sched_arr"], TFMT) + timedelta(minutes=minutes)
     conn = get_db()
+    online = feed_online()
     with transaction(conn):
+        before = _crew_failures(conn, online)
         conn.execute(
             "UPDATE flights SET est_dep = ?, est_arr = ?, status = 'delayed', delay_reason = ?,"
             " version = version + 1 WHERE id = ?",
@@ -114,11 +127,32 @@ def record_delay(fid):
             conn, eid, fid,
             f"{f['flight_no']} to {f['destination']} is delayed",
             f"It now departs at {_t12(est_dep)} instead of {_t12(datetime.strptime(f['sched_dep'], TFMT))} because of "
-            f"{reason_txt}. Your seat is held, or you can choose another flight at no cost.")
+            f"{reason_txt}. Your seat is held. Open your trip to see your options.")
         audit(conn, g.user["id"], "flight.delay_recorded", "flights", fid,
               f"{f['flight_no']} +{minutes} min ({reason}); {n} passengers notified in {secs * 1000:.1f} ms")
+        # The delay moves this crew's duty window, so rest is re-checked on every future flight.
+        new_conflicts = []
+        if online:
+            for ofid, (no, names) in _crew_failures(conn, online).items():
+                added = sorted(names - before.get(ofid, (no, set()))[1])
+                if added:
+                    new_conflicts.append((no, added))
+                    record_event(conn, "rest_conflict", ofid,
+                                 {"flight": no, "crew": ", ".join(added), "cause": f"{f['flight_no']} delayed {minutes} min",
+                                  "result": "failed"}, "delay-recheck")
+                    audit(conn, None, "crew.recheck_conflict", "flights", ofid,
+                          f"{no}: {', '.join(added)} · after {f['flight_no']} delayed {minutes} min")
     flash(f"Delay recorded for {f['flight_no']}. {n} passengers notified in {secs * 1000:.1f} ms "
           f"(target: within 90 s).", "ok")
+    if not online:
+        flash("Crew rest was not re-checked because the crew feed is offline.", "info")
+    elif new_conflicts:
+        nos = [no for no, _ in new_conflicts]
+        people = sorted({n for _, nm in new_conflicts for n in nm})
+        flash(f"Crew rest re-checked. New rest conflict on {' and '.join(nos) if len(nos) < 3 else ', '.join(nos)}: "
+              f"{len(people)} crew {'member' if len(people) == 1 else 'members'} no longer get enough rest.", "warn")
+    else:
+        flash("Crew rest re-checked. No new conflicts.", "ok")
     return redirect(url_for("ops.board", f=fid))
 
 
@@ -317,6 +351,11 @@ def _describe_audit(a):
         title, sub, tone = "Sign-in failed", detail, "bad"
     elif action == "authz.denied":
         title, sub, tone = "Blocked from a staff-only page", f"Requested {detail}. Returned 403 and recorded.", "bad"
+    elif action == "booking.refunded":
+        m = re.match(r"(\w+): (SC \d+) seat (\w+) released; refund after (\d+) min delay", detail)
+        if m:
+            title = f"Refunded booking {m[1]} on {m[2]}"
+            sub = f"Passenger cancelled after a {m[4]} min delay · Seat {m[3]} released"
     elif action == "booking.rebooked":
         m = re.match(r"(\w+): (SC \d+) (\w+) -> (SC \d+) (\w+)", detail)
         if m:
@@ -343,6 +382,12 @@ def _describe_audit(a):
         if m:
             title = f"Rest check blocked {m[3]} on {m[1]}"
             sub = m[4][0].upper() + m[4][1:]
+    elif action == "crew.recheck_conflict":
+        m = re.match(r"(SC \d+): (.*?) · after (.*)", detail)
+        title, tone = "New rest conflict after a delay", "bad"
+        if m:
+            title = f"New rest conflict on {m[1]}: {m[2]}"
+            sub = f"Found by the automatic re-check after {m[3]}"
     elif action == "crew.approve_blocked":
         title, sub, tone = "Crew approval blocked", detail, "bad"
     elif action == "system.toggle":
@@ -371,9 +416,14 @@ def _describe_event(e):
         tone = ""
     elif t == "rest_conflict":
         title = f"Rest conflict on {e['flight_no']}: {d.get('crew')}"
+        if d.get("cause"):
+            title += f" (after {d['cause']})"
         tone = "bad"
     elif t == "crew_assigned":
         title = f"Crew assigned on {e['flight_no']}: {d.get('crew')}"
+        tone = ""
+    elif t == "booking_refunded":
+        title = f"Booking {d.get('ref')} on {e['flight_no']} cancelled and refunded"
         tone = ""
     else:
         title = f"{e['flight_no'] or ''} {d.get('note', t.replace('_', ' '))}".strip()

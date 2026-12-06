@@ -15,6 +15,51 @@ from . import reservation
 from .events import notify_user, record_event
 
 DISRUPTED = ("delayed", "cancelled")
+REFUND_DELAY_MIN = 180          # US DOT: a domestic delay of 3 hours or more is a significant change
+CONTROLLABLE = ("MX", "CR", "LA")  # causes the airline controls: meal voucher offered
+MEAL_VOUCHER_USD = 15
+
+
+def _delay_minutes(booking):
+    from datetime import datetime
+    fmt = "%Y-%m-%dT%H:%M:%S"
+    return int((datetime.strptime(booking["est_dep"], fmt) - datetime.strptime(booking["sched_dep"], fmt))
+               .total_seconds() // 60)
+
+
+def care_for(booking):
+    """What the passenger is owed for this disruption, besides another flight."""
+    mins = _delay_minutes(booking)
+    cancelled = booking["flight_status"] == "cancelled"
+    significant = cancelled or mins >= REFUND_DELAY_MIN
+    return {"delay_minutes": mins, "refund": significant,
+            "meal": significant and booking["delay_reason"] in CONTROLLABLE,
+            "meal_usd": MEAL_VOUCHER_USD}
+
+
+def refund_booking(conn, user_id, ref):
+    """Cancel a significantly disrupted booking and refund it. Seat goes back to the flight."""
+    with transaction(conn):
+        booking = booking_for_user(conn, user_id, ref)
+        if booking is None:
+            raise RebookingError("not_found", "We could not find that booking under your account.")
+        if booking["status"] != "confirmed":
+            raise RebookingError("invalid", "This booking is already cancelled.")
+        if booking["flight_status"] not in DISRUPTED or not care_for(booking)["refund"]:
+            raise RebookingError("invalid", "A refund opens when your flight is cancelled or delayed 3 hours or more.")
+        conn.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking["id"],))
+        conn.execute("UPDATE flights SET seats_available = seats_available + 1 WHERE id = ? "
+                     "AND seats_available < seats_total", (booking["flight_id"],))
+        eid, _ = record_event(conn, "booking_refunded", booking["flight_id"],
+                              {"ref": booking["ref"], "flight": booking["flight_no"], "seat": booking["seat"],
+                               "delay_minutes": _delay_minutes(booking)}, "passenger-app")
+        notify_user(conn, user_id, eid, "refund", f"Trip {booking['ref']} cancelled and refunded",
+                    f"Your {booking['flight_no']} booking is cancelled. The full fare goes back to your original "
+                    f"payment within 7 business days.")
+        audit(conn, user_id, "booking.refunded", "bookings", booking["id"],
+              f"{booking['ref']}: {booking['flight_no']} seat {booking['seat']} released; refund after "
+              f"{_delay_minutes(booking)} min delay")
+    return booking
 
 
 class RebookingError(Exception):

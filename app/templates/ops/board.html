@@ -61,7 +61,7 @@
     <a class="sheet-close iconbtn" href="{{ url_for('ops.board', view=view if view == 'attention' else None) }}" aria-label="Close flight details">{{ icon('x') }}</a>
   </div>
 
-  {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="drawer-flash" role="status">{% for cat, m in msgs if cat != 'error' %}{% set k = {'ok':'ok','error':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="drawer-flash" role="status">{% for cat, m in msgs if cat != 'error' %}{% set k = {'ok':'ok','error':'bad','warn':'bad','info':'info'}.get(cat, 'info') %}<div class="alert alert--sm alert--{{ k }}">{{ icon({'ok':'check-circle','bad':'stop','info':'info'}[k]) }}<p class="alert-title">{{ m }}</p></div>{% endfor %}</div>{% endif %}{% endwith %}
   <dl class="drawer-facts">
     <div><dt>Scheduled</dt><dd>{{ f.sched_dep|hm }}</dd></div>
     <div><dt>Estimated</dt><dd class="{{ 'is-late' if f.status == 'delayed' }}">{{ f.est_dep|hm }}</dd></div>

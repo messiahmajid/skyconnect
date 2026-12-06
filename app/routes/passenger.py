@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime, timedelta
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
@@ -41,22 +42,52 @@ def trip(ref):
         " JOIN flights ff ON ff.id = r.from_flight_id JOIN flights tf ON tf.id = r.to_flight_id"
         " WHERE r.booking_id = ? ORDER BY r.id DESC", (b["id"],))
     notes = query_all("SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 8", (g.user["id"],))
-    return render_template("passenger/trip.html", b=b, history=history, notes=notes)
+    ac = query_one("SELECT a.tail, a.type FROM flights f LEFT JOIN aircraft a ON a.id = f.aircraft_id WHERE f.id = ?",
+                   (b["flight_id"],))
+    dep = datetime.strptime(b["est_dep"], "%Y-%m-%dT%H:%M:%S")
+    now = datetime.strptime(now_ts(), "%Y-%m-%dT%H:%M:%S")
+    steps = [("Check-in opens", dep - timedelta(hours=24), "Online or at any SkyConnect desk"),
+             ("Bag drop closes", dep - timedelta(minutes=45), "Checked bags must be dropped by this time"),
+             ("Boarding starts", dep - timedelta(minutes=35), f"Gate {b['gate']}" if b["gate"] else "Gate not yet assigned"),
+             ("Boarding door closes", dep - timedelta(minutes=15), "Be at the gate before this time"),
+             ("Departs", dep, f"{b['flight_no']} to {b['destination']}")]
+    steps = [{"label": l, "at": t.strftime("%Y-%m-%dT%H:%M:%S"), "note": n, "done": t <= now} for l, t, n in steps]
+    return render_template("passenger/trip.html", b=b, history=history, notes=notes, ac=ac, steps=steps,
+                           care=rebooking.care_for(b) if b["flight_status"] in rebooking.DISRUPTED else None)
 
 
 @bp.route("/<ref>/options")
 @role_required("passenger")
 def options(ref):
     b = _get_booking_or_404(ref)
+    if b["status"] != "confirmed":
+        flash("This booking is cancelled.", "info")
+        return redirect(url_for("passenger.trips"))
     if b["flight_status"] not in rebooking.DISRUPTED:
         flash("Self-service rebooking opens when your flight is delayed or cancelled.", "info")
         return redirect(url_for("passenger.trip", ref=b["ref"]))
     try:
         opts = rebooking.options_for(get_db(), b)
     except ReservationUnavailable:
-        return render_template("passenger/options.html", b=b, opts=None, unavailable=True), 503
+        return render_template("passenger/options.html", b=b, opts=None, unavailable=True,
+                               care=rebooking.care_for(b), open_opts=[]), 503
     return render_template("passenger/options.html", b=b, opts=opts, unavailable=False,
-                           idem_key=secrets.token_urlsafe(18), now=now_ts())
+                           idem_key=secrets.token_urlsafe(18), now=now_ts(), care=rebooking.care_for(b),
+                           open_opts=[o for o in opts if o["seats_available"] > 0])
+
+
+@bp.route("/<ref>/refund", methods=["POST"])
+@role_required("passenger")
+def refund(ref):
+    b = _get_booking_or_404(ref)
+    try:
+        rebooking.refund_booking(get_db(), g.user["id"], b["ref"])
+    except RebookingError as e:
+        flash(e.message, "error")
+        return redirect(url_for("passenger.options", ref=b["ref"]))
+    flash(f"Trip {b['ref']} is cancelled. Your full fare goes back to your original payment "
+          f"within 7 business days.", "ok")
+    return redirect(url_for("passenger.trips"))
 
 
 @bp.route("/<ref>/rebook", methods=["POST"])

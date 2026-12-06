@@ -85,15 +85,16 @@ $env:PORT=5050; python run.py    # Windows PowerShell
 
 On the sign-in page, click an account to fill in the form.
 
-## 5. Demo script (about 5 minutes)
+## 5. Demo script (about 6 minutes)
 
 1. Sign in as **operations**. The departures board shows problems in colour: a rest conflict on SC 1311, an open crew position on SC 1712, an aircraft on maintenance hold and a flight with no gate. **Needs attention** lists only those flights.
 2. Click **SC 1204** → *Record a delay*: 95 minutes, late inbound aircraft. The drawer shows how many passengers were notified and how fast.
 3. Click **Crew** (SC 1311 opens). Open *more candidates*, select **Alma Reyes**, type a reason, and click *Assign* → **blocked** (only 1h 30m rest, needs 10h). Select **Chris Doyle** → assigned.
 4. **Activity log** shows each change as a plain sentence. Open a row to see the stored action code and record. **System events** shows the delay, conflict and assignment events.
 5. Sign out and sign in as **Ana**. The trip shows the delay → *Choose another flight* → pick **SC 1206** → *Confirm change* → confirmation page.
-6. Security: as Ana, open `/ops/` → *Staff only* (403). As Jon, open Ana's booking URL → not found (404).
-7. Failures: as operations, open **Systems** and switch the reservation system off. A delayed passenger then sees that the search could not be completed, and the booking stays the same. Switch the crew feed off → the board shows a saved view and crew approval is blocked.
+6. No other flight: as operations, delay **SC 1402** by 360 minutes (late inbound aircraft). The drawer reports that the crew rest re-check found new conflicts on SC 1402 and SC 1212. Sign in as **Jon** → *Choose another flight*. There is no other flight to Dallas/Fort Worth with seats, so the page offers: keep the flight, fly tomorrow through an agent, a meal voucher and a full refund.
+7. Security: as Ana, open `/ops/` → *Staff only* (403). As Jon, open Ana's booking URL → not found (404).
+8. Failures: as operations, open **Systems** and switch the reservation system off. A delayed passenger then sees that the search could not be completed, and the booking stays the same. Switch the crew feed off → the board shows a saved view and crew approval is blocked.
 
 ## 6. Tests
 

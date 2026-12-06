@@ -5,8 +5,9 @@
 <div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('passenger.trips') }}">My trips</a>{{ icon('chev') }}<a href="{{ url_for('passenger.trip', ref=b.ref) }}">{{ b.ref }}</a>{{ icon('chev') }}<span>Change flight</span></nav>
   <header class="pagehead">
-    <h1>Choose another flight to {{ b.destination|city }}</h1>
-    <p>{{ b.flight_no }} now departs at {{ b.est_dep|t12 }}, {{ b.est_dep|diffmin(b.sched_dep)|words }} late. These flights have seats today. There is no charge to change.</p>
+    <h1>{% if open_opts or unavailable %}Choose another flight to {{ b.destination|city }}{% else %}Your options for {{ b.flight_no }}{% endif %}</h1>
+    <p>{% if b.flight_status == 'cancelled' %}{{ b.flight_no }} is cancelled.{% else %}{{ b.flight_no }} now departs at {{ b.est_dep|t12 }}, {{ care.delay_minutes|words }} late.{% endif %}
+      {% if unavailable %}{% elif open_opts %}These flights to {{ b.destination|city }} have seats today. There is no charge to change.{% else %}There are no other flights to {{ b.destination|city }} with seats today.{% endif %}</p>
   </header>
 
   {% if unavailable %}
@@ -20,12 +21,8 @@
     <div class="alert-action"><a class="btn btn--primary btn--small" href="{{ url_for('passenger.options', ref=b.ref) }}">{{ icon('refresh') }}Try again</a></div>
   </div>
   <p class="fineprint"><a href="{{ url_for('passenger.trip', ref=b.ref) }}">Back to my trip</a></p>
-  {% elif not opts %}
-  <div class="alert alert--info" role="status">
-    {{ icon('info') }}
-    <p class="alert-title">No other flights with seats today</p>
-    <div class="alert-body"><p>Your booking stays as it is. Check again later, or ask an agent at any SkyConnect desk.</p></div>
-  </div>
+  {% elif not open_opts %}
+  {% include "passenger/_care.html" %}
   {% else %}
   <form method="post" action="{{ url_for('passenger.rebook', ref=b.ref) }}" data-rebook>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -79,6 +76,7 @@
     </div>
   </form>
   <p class="fineprint">We check the seat again when you confirm. If the last seat goes first, nothing changes and you can choose again.</p>
+  {% if care.refund or care.meal %}{% include "passenger/_care.html" %}{% endif %}
   {% endif %}
 </div>
 {% endblock %}

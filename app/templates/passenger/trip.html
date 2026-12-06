@@ -8,6 +8,53 @@
   <div class="trips">
     <div>
       {% set link = false %}{% include 'passenger/_trip_card.html' %}
+
+      <section class="panel" aria-labelledby="day-h">
+        <div class="panel-head"><h2 class="h3" id="day-h">Day of travel</h2><span class="meta">{{ b.est_dep|longday }}</span></div>
+        <ol class="dayline">
+          {% for st in steps %}
+          <li class="{{ 'is-done' if st.done }}{{ ' is-last' if loop.last }}">
+            <time>{{ st.at|t12 }}{% if st.at[:10] != b.est_dep[:10] %}<small>{{ st.at|shortday }}</small>{% endif %}</time>
+            <span class="dayline-dot" aria-hidden="true"></span>
+            <div><p class="t">{{ st.label }}</p><p class="b">{{ st.note }}</p></div>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+
+      <div class="detail-grid">
+        <section class="panel" aria-labelledby="fl-h">
+          <div class="panel-head"><h2 class="h3" id="fl-h">Flight</h2></div>
+          <dl class="kv">
+            <div><dt>Flight</dt><dd>{{ b.flight_no }}</dd></div>
+            <div><dt>Aircraft</dt><dd>{{ ac.type or 'Not yet assigned' }}{% if ac.tail %} <span class="quiet">({{ ac.tail }})</span>{% endif %}</dd></div>
+            <div><dt>Flight time</dt><dd>{{ b.est_dep|dur(b.est_arr) }}, nonstop</dd></div>
+            <div><dt>Departs from</dt><dd>{{ b.origin|city }} ({{ b.origin }}){% if b.gate %}, Concourse {{ b.gate[0] }}{% endif %}</dd></div>
+            <div><dt>Arrives at</dt><dd>{{ b.destination|city }} ({{ b.destination }})</dd></div>
+          </dl>
+        </section>
+        <section class="panel" aria-labelledby="tr-h">
+          <div class="panel-head"><h2 class="h3" id="tr-h">Traveler</h2></div>
+          <dl class="kv">
+            <div><dt>Name</dt><dd>{{ b.first_name }} {{ b.last_name }}</dd></div>
+            <div><dt>Seat</dt><dd>{{ b.seat }}, {{ 'window' if b.seat[-1] in 'AF' else ('aisle' if b.seat[-1] in 'CD' else 'middle') }}</dd></div>
+            <div><dt>Cabin</dt><dd>{{ b.cabin|title }}</dd></div>
+            <div><dt>Bags included</dt><dd>1 carry-on bag and 1 personal item</dd></div>
+            <div><dt>Confirmation</dt><dd>{{ b.ref }}</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="mg-h">
+        <div class="panel-head"><h2 class="h3" id="mg-h">Manage trip</h2></div>
+        <ul class="manage">
+          <li>{% if care %}<a href="{{ url_for('passenger.options', ref=b.ref) }}"><span><b>Change flight</b><small>No charge because {{ b.flight_no }} is {{ 'cancelled' if b.flight_status == 'cancelled' else 'delayed' }}</small></span>{{ icon('chev') }}</a>
+              {% else %}<div class="is-off"><span><b>Change flight</b><small>Opens if your flight is delayed or cancelled</small></span></div>{% endif %}</li>
+          <li>{% if care and care.refund %}<a href="{{ url_for('passenger.options', ref=b.ref) }}#care-h"><span><b>Cancel and get a refund</b><small>Full refund, because the delay is 3 hours or more</small></span>{{ icon('chev') }}</a>
+              {% else %}<div class="is-off"><span><b>Cancel and get a refund</b><small>Opens if the flight is delayed 3 hours or more, or cancelled</small></span></div>{% endif %}</li>
+          <li><div><span><b>Talk to an agent</b><small>Any SkyConnect desk can see and change this booking. Give code {{ b.ref }}.</small></span></div></li>
+        </ul>
+      </section>
       {% if history %}
       <section class="panel" aria-labelledby="hist-h">
         <div class="panel-head"><h2 class="h3" id="hist-h">Changes to this booking</h2></div>

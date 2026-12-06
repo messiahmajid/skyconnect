@@ -1,0 +1,46 @@
+{% from '_macros.html' import icon %}
+<section class="panel care" aria-labelledby="care-h">
+  <div class="panel-head"><h2 class="h3" id="care-h">{{ 'Other options' if open_opts else 'What you can do' }}</h2></div>
+  <ul class="care-list">
+    {% if not open_opts %}
+    <li class="care-row">
+      <span class="care-ic">{{ icon('check') }}</span>
+      <div><p class="care-t">Keep your flight</p>
+        <p class="care-b">Your seat {{ b.seat }} on {{ b.flight_no }} is held{% if b.flight_status != 'cancelled' %}, departing {{ b.est_dep|t12 }}{% endif %}. You don't need to do anything.</p></div>
+    </li>
+    <li class="care-row">
+      <span class="care-ic">{{ icon('plane') }}</span>
+      <div><p class="care-t">Fly tomorrow instead</p>
+        <p class="care-b">An agent can move you to tomorrow's first flight to {{ b.destination|city }} at no cost. Visit any SkyConnect desk and give your confirmation code {{ b.ref }}.</p></div>
+    </li>
+    {% endif %}
+    {% if care.meal %}
+    <li class="care-row">
+      <span class="care-ic">{{ icon('info') }}</span>
+      <div><p class="care-t">${{ care.meal_usd }} meal voucher</p>
+        <p class="care-b">The delay is caused by {{ REASONS[b.delay_reason]|lower }}, so the meal is on us. Show your confirmation code {{ b.ref }} at any restaurant past security.</p></div>
+    </li>
+    {% endif %}
+    {% if care.refund %}
+    <li class="care-row">
+      <span class="care-ic">{{ icon('refresh') }}</span>
+      <div><p class="care-t">Cancel your trip and get a full refund</p>
+        <p class="care-b">{% if b.flight_status == 'cancelled' %}Your flight is cancelled{% else %}Your flight is delayed more than 3 hours{% endif %}, so you can get your full fare back, even on a non-refundable ticket. The refund goes to your original payment within 7 business days.</p>
+        <details class="care-confirm">
+          <summary class="btn btn--secondary btn--small">Cancel trip and refund</summary>
+          <form method="post" action="{{ url_for('passenger.refund', ref=b.ref) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p>This cancels {{ b.flight_no }} for {{ b.first_name }} {{ b.last_name }} and releases seat {{ b.seat }}. You can't undo this.</p>
+            <button class="btn btn--primary btn--small" type="submit">Yes, cancel trip {{ b.ref }}</button>
+          </form>
+        </details></div>
+    </li>
+    {% else %}
+    <li class="care-row is-quiet">
+      <span class="care-ic">{{ icon('info') }}</span>
+      <div><p class="care-t">Refund</p>
+        <p class="care-b">If the delay reaches 3 hours, or the flight is cancelled, you can cancel and get a full refund here.</p></div>
+    </li>
+    {% endif %}
+  </ul>
+</section>

@@ -15,7 +15,7 @@
   <div class="trip-alert alert alert--late" role="alert">
     {{ icon('clock') }}
     <p class="alert-title">{{ b.flight_no }} is delayed. It now departs at {{ b.est_dep|t12 }}.</p>
-    <div class="alert-body"><p>{{ b.delay_reason|reason }}. Your seat is held on this flight. You can also move to another flight today at no cost.</p></div>
+    <div class="alert-body"><p>{{ b.delay_reason|reason }}. Your seat is held on this flight, or you can look for another flight at no cost.</p></div>
     <a class="btn btn--primary alert-action" href="{{ url_for('passenger.options', ref=b.ref) }}">Choose another flight</a>
   </div>
   {% endif %}

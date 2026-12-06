@@ -97,7 +97,7 @@ def test_T02_invalid_login_is_rejected_and_locks_after_five(client, app):
 
 # ---------------------------------------------------------------- T03
 def test_T03_main_workflow_delay_notify_rebook_confirm(client, app):
-    """T03 · FR-03, FR-04, FR-05, FR-06 · acceptance: delay -> notified -> options -> rebook -> DB updated -> confirmation."""
+    """T03 · FR-03, FR-04, FR-05, FR-06 · acceptance: delay -> notified -> options -> rebook -> DB updated -> confirmation; with no seats left, a 3h+ delay offers a refund."""
     login(client, OPS)
     r = record_delay(client, app)
     assert "passengers notified" in r.get_data(as_text=True)
@@ -121,6 +121,25 @@ def test_T03_main_workflow_delay_notify_rebook_confirm(client, app):
 
     after = ana_booking(app)
     assert after["flight_id"] == to and after["seat"] != "14C"
+
+    # No other flight with seats: a 3h+ delay offers a full refund (and a meal voucher for a cause SkyConnect controls).
+    client.post("/logout", data={"csrf_token": csrf(client, "/trips/")})
+    login(client, OPS)
+    record_delay(client, app, flight_no="SC 1402", minutes="200", reason="LA")
+    client.post("/logout", data={"csrf_token": csrf(client, "/ops/")})
+    login(client, JON)
+    conn = db(app)
+    jb = conn.execute("SELECT b.ref, b.flight_id FROM bookings b JOIN passengers p ON p.id = b.passenger_id"
+                      " JOIN users u ON u.id = p.user_id WHERE u.email = ?", (JON[0],)).fetchone()
+    seats = conn.execute("SELECT seats_available FROM flights WHERE id = ?", (jb["flight_id"],)).fetchone()[0]
+    page = client.get(f"/trips/{jb['ref']}/options").get_data(as_text=True)
+    assert "There are no other flights to Dallas/Fort Worth with seats today" in page
+    assert "meal voucher" in page and "get a full refund" in page
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+    r = client.post(f"/trips/{jb['ref']}/refund", data={"csrf_token": token}, follow_redirects=True)
+    assert "is cancelled" in r.get_data(as_text=True)
+    assert conn.execute("SELECT status FROM bookings WHERE ref = ?", (jb["ref"],)).fetchone()[0] == "cancelled"
+    assert conn.execute("SELECT seats_available FROM flights WHERE id = ?", (jb["flight_id"],)).fetchone()[0] == seats + 1
 
 
 # ---------------------------------------------------------------- T04
@@ -266,7 +285,7 @@ def test_T08_delay_notice_reaches_passengers_within_90_seconds(client, app):
 
 # ---------------------------------------------------------------- extra acceptance / integrity
 def test_T09_crew_rest_conflict_blocked_then_reassigned(client, app):
-    """T09 · FR-07, FR-08, FR-09 · acceptance: short-rest FO is blocked, scheduler alerted, valid replacement saved with reason."""
+    """T09 · FR-07, FR-08, FR-09 · acceptance: short-rest FO is blocked, scheduler alerted, valid replacement saved with reason; a later delay re-checks crew rest."""
     login(client, OPS)
     f1311 = flight_id(app, "SC 1311")
     page = client.get(f"/ops/crew/{f1311}").get_data(as_text=True)
@@ -289,6 +308,11 @@ def test_T09_crew_rest_conflict_blocked_then_reassigned(client, app):
     assert row["status"] == "replaced"
     audit = conn.execute("SELECT detail FROM audit_log WHERE action='crew.assigned'").fetchone()[0]
     assert "Rafael Okafor → Chris Doyle" in audit and "late inbound" in audit
+
+    # A long delay moves the crew's duty window: rest is re-checked on later flights automatically.
+    r = record_delay(client, app, flight_no="SC 1402", minutes="360", reason="LA").get_data(as_text=True)
+    assert "New rest conflict on SC 1402 and SC 1212" in r
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='crew.recheck_conflict'").fetchone()[0] >= 1
 
 
 def test_T10_last_seat_cannot_be_sold_twice(app):
