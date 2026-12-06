@@ -24,7 +24,7 @@
 {%- endmacro %}
 
 {% macro banner(code, eyebrow, title, sub=None) -%}
-{% set photo = {'ATL':'atl','DFW':'dfw','SJU':'sju','JFK':'jfk'}.get(code, 'sky') %}
+{% set photo = {'ATL':'atl','DFW':'dfw','SJU':'sju','JFK':'jfk','BOS':'bos','BOG':'bog'}.get(code, 'sky') %}
 <section class="banner">
   <div class="banner-img banner-img--{{ photo }}" aria-hidden="true"></div>
   <div class="banner-inner">

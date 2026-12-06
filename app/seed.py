@@ -14,6 +14,13 @@ from .services.crew import duty_window, REQUIRED_REST_MIN
 FMT = "%Y-%m-%dT%H:%M:%S"
 
 DEMO_PASSWORD_PASSENGER = "Passenger#2026"
+
+# Extra passenger accounts, each showing a different trip situation.
+DEMO_EXTRA = [
+    ("Priya", "Shah", "priya.shah@example.com", "SC 1610", "17D", "Economy"),     # Boston, gate not yet assigned
+    ("Marcus", "Hill", "marcus.hill@example.com", "SC 1311", "2A", "Business"),   # San Juan, Business cabin
+    ("Sofia", "Alvarez", "sofia.alvarez@example.com", "SC 1820", "11F", "Economy"),  # Bogota, international
+]
 DEMO_PASSWORD_OPS = "Operations#2026"
 
 AIRCRAFT = [
@@ -154,6 +161,21 @@ def seed(conn, anchor=None):
         for _ in range(n):
             pid = add_passenger(rng.choice(FIRST), rng.choice(LAST))
             book(pid, no)
+
+    # ---- more demo passengers (own random source, so the data above does not change)
+    rng2 = random.Random(2026)
+    taken_refs = {r[0] for r in conn.execute("SELECT ref FROM bookings")}
+    for first, last, email, no, seat, cabin in DEMO_EXTRA:
+        pid = add_passenger(first, last, email, pax_hash)
+        ref = _ref(rng2)
+        while ref in taken_refs:
+            ref = _ref(rng2)
+        taken_refs.add(ref)
+        if seat in seats_used[no]:
+            seat = _seat(rng2, seats_used[no])
+        seats_used[no].add(seat)
+        conn.execute("INSERT INTO bookings (ref, passenger_id, flight_id, seat, cabin, status)"
+                     " VALUES (?, ?, ?, ?, ?, 'confirmed')", (ref, pid, flight_id[no], seat, cabin))
 
     # ---- crew, duty history, generated draft roster ------------------------
     crew_ids = {"CA": [], "FO": [], "FA": []}

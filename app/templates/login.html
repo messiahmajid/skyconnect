@@ -41,10 +41,15 @@
 
       <div class="demo">
         <p class="demo-h">Demo accounts (synthetic data)</p>
+        <p class="demo-sub">Operations</p>
         <ul class="demo-list">
-          <li><button type="button" class="fill" data-email="ana.reyes@example.com" data-pw="Passenger#2026"><span class="em">Ana Reyes</span><span class="who-role">Passenger</span></button></li>
-          <li><button type="button" class="fill" data-email="jon.bell@example.com" data-pw="Passenger#2026"><span class="em">Jon Bell</span><span class="who-role">Passenger</span></button></li>
-          <li><button type="button" class="fill" data-email="ops@skyconnect.test" data-pw="Operations#2026"><span class="em">Operations control</span><span class="who-role">Staff</span></button></li>
+          <li><button type="button" class="fill" data-email="ops@skyconnect.test" data-pw="Operations#2026"><span class="em">Operations control</span><span class="who-role">Staff · Miami hub</span></button></li>
+        </ul>
+        <p class="demo-sub">Passengers</p>
+        <ul class="demo-list">
+          {% for name, email, trip in [('Ana Reyes','ana.reyes@example.com','Miami to Atlanta'),('Jon Bell','jon.bell@example.com','Miami to Dallas/Fort Worth'),('Priya Shah','priya.shah@example.com','Miami to Boston'),('Marcus Hill','marcus.hill@example.com','Miami to San Juan, Business'),('Sofia Alvarez','sofia.alvarez@example.com','Miami to Bogotá')] %}
+          <li><button type="button" class="fill" data-email="{{ email }}" data-pw="Passenger#2026"><span class="em">{{ name }}</span><span class="who-role">{{ trip }}</span></button></li>
+          {% endfor %}
         </ul>
         <p class="demo-note">Select an account to fill in its email and password.</p>
       </div>

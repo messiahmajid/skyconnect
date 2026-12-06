@@ -77,11 +77,14 @@ $env:PORT=5050; python run.py    # Windows PowerShell
 
 ## 4. Sign in
 
-| Role | Email | Password |
-|---|---|---|
-| Passenger | ana.reyes@example.com | Passenger#2026 |
-| Passenger | jon.bell@example.com | Passenger#2026 |
-| Operations / crew scheduler | ops@skyconnect.test | Operations#2026 |
+| Role | Name | Email | Password | Trip |
+|---|---|---|---|---|
+| Operations / crew scheduler | Operations control | ops@skyconnect.test | Operations#2026 | Miami hub |
+| Passenger | Ana Reyes | ana.reyes@example.com | Passenger#2026 | SC 1204 to Atlanta (main delay and rebooking demo) |
+| Passenger | Jon Bell | jon.bell@example.com | Passenger#2026 | SC 1402 to Dallas/Fort Worth (no-other-flight and refund demo) |
+| Passenger | Priya Shah | priya.shah@example.com | Passenger#2026 | SC 1610 to Boston (gate not yet assigned) |
+| Passenger | Marcus Hill | marcus.hill@example.com | Passenger#2026 | SC 1311 to San Juan, Business cabin |
+| Passenger | Sofia Alvarez | sofia.alvarez@example.com | Passenger#2026 | SC 1820 to Bogotá (international) |
 
 On the sign-in page, click an account to fill in the form.
 
@@ -152,3 +155,5 @@ Photos, all from Wikimedia Commons:
 - Dallas skyline at dusk: Carol M. Highsmith, public domain (Library of Congress).
 - Old San Juan from San Juan Bay: U.S. Army Corps of Engineers Jacksonville District, CC BY 2.0.
 - New York City skyline with the Statue of Liberty at dusk: SebastianBlumeArt, CC BY-SA 4.0.
+- Boston skyline at dusk from Jeffries Point: 4300streetcar, CC BY 4.0.
+- Downtown Bogotá skyline: Tijs Zwinkels, CC BY-SA 2.0.

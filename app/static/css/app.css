@@ -629,6 +629,8 @@ dl.facts, dl.changes { margin: 0; }
 .banner-img--atl { background-image: url(../img/atl.jpg); background-position: center 40%; }
 .banner-img--dfw { background-image: url(../img/dfw.jpg); background-position: center 45%; }
 .banner-img--sju { background-image: url(../img/sju.jpg); background-position: center 40%; }
+.banner-img--bos { background-image: url(../img/bos.jpg); background-position: center 60%; }
+.banner-img--bog { background-image: url(../img/bog.jpg); background-position: center 35%; }
 .banner-img--jfk { background-image: url(../img/jfk.jpg); background-position: center 50%; }
 .banner-img--sky { background-image: url(../img/wing.jpg); background-position: center 40%; }
 .banner::before { z-index: 1; }
@@ -697,3 +699,5 @@ dl.facts, dl.changes { margin: 0; }
 .tl-note { grid-column: 1 / -1; display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; }
 .tl-row.is-tried .tl-note { color: var(--red); font-weight: 600; }
 .tl-row.is-done .tl-note { color: var(--green); font-weight: 600; }
+.demo-sub { margin-top: 14px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.demo-sub + .demo-list { margin-top: 6px; }
