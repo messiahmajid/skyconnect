@@ -20,7 +20,7 @@ SkyConnect is a working prototype of two workflows from our Assignment 2 use cas
 **Option A: from GitHub**
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/messiahmajid/skyconnect.git
 cd skyconnect
 ```
 
